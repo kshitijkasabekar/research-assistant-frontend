@@ -50,8 +50,12 @@ export default function Home() {
         Search
       </button>
 
-      <div className="mt-6 whitespace-pre-wrap border p-4 rounded">
-        {response}
+      <div className="mt-6 whitespace-pre-wrap border p-4 rounded bg-gray-50">
+        {response.split("\n").map((line, i) => (
+          <div key={i} className={line.startsWith("[") ? "font-semibold text-blue-600" : ""}>
+            {line}
+          </div>
+        ))}
       </div>
     </main>
   );
