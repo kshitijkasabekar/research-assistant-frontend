@@ -2,60 +2,214 @@
 
 import { useState } from "react";
 
+interface TraceEvent {
+  agent: string;
+  content: any;
+}
+
+interface SourceEvent {
+  title: string;
+  url: string;
+  content: string;
+}
+
 export default function Home() {
   const [query, setQuery] = useState<string>("");
-  const [response, setResponse] = useState<string>("");
+
+  const [answer, setAnswer] = useState<string>("");
+  const [trace, setTrace] = useState<TraceEvent[]>([]);
+  const [sources, setSources] = useState<SourceEvent[]>([]);
+  const [critic, setCritic] = useState<string>("");
+
+  const [loading, setLoading] = useState<boolean>(false);
 
   const handleSearch = async () => {
-    setResponse("");
+    setLoading(true);
 
-    const res = await fetch(`http://localhost:8000/research?query=${query}`);
+    // Reset state
+    setAnswer("");
+    setTrace([]);
+    setSources([]);
+    setCritic("");
 
-    if (!res.body) return;
+    const res = await fetch(
+      `http://localhost:8000/research?query=${encodeURIComponent(query)}`
+    );
+
+    if (!res.body) {
+      setLoading(false);
+      return;
+    }
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder("utf-8");
 
     while (true) {
       const { done, value } = await reader.read();
+
       if (done) break;
 
       const chunk = decoder.decode(value);
+
       const lines = chunk.split("\n");
 
-      lines.forEach((line) => {
-        if (line.startsWith("data: ")) {
-          const text = line.replace("data: ", "");
-          setResponse((prev) => prev + text);
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+
+        const jsonStr = line.replace("data: ", "");
+
+        try {
+          const event = JSON.parse(jsonStr);
+
+          switch (event.type) {
+            case "trace":
+              setTrace((prev) => [
+                ...prev,
+                {
+                  agent: event.agent,
+                  content: event.content,
+                },
+              ]);
+              break;
+
+            case "source":
+              setSources((prev) => [
+                ...prev,
+                {
+                  title: event.title,
+                  url: event.url,
+                  content: event.content,
+                },
+              ]);
+              break;
+
+            case "token":
+              setAnswer((prev) => prev + event.content);
+              break;
+
+            case "critic":
+              setCritic(event.content);
+              break;
+
+            default:
+              break;
+          }
+        } catch (err) {
+          console.error("Failed to parse SSE event:", err);
         }
-      });
+      }
     }
+
+    setLoading(false);
   };
 
   return (
-    <main className="p-10">
-      <h1 className="text-2xl font-bold">Autonomous Research Agent</h1>
+    <main className="min-h-screen bg-gray-100 p-8">
+      <div className="max-w-7xl mx-auto">
 
-      <input
-        className="border p-2 mt-4 w-full"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Ask a research question..."
-      />
+        {/* HEADER */}
+        <h1 className="text-4xl font-bold mb-6">
+          Autonomous Research Agent
+        </h1>
 
-      <button
-        onClick={handleSearch}
-        className="mt-4 bg-blue-600 text-white px-4 py-2 rounded"
-      >
-        Search
-      </button>
+        {/* QUERY INPUT */}
+        <div className="flex gap-4 mb-8">
+          <input
+            className="flex-1 border border-gray-300 rounded-lg p-4 bg-white"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Ask a deep research question..."
+          />
 
-      <div className="mt-6 whitespace-pre-wrap border p-4 rounded bg-gray-50">
-        {response.split("\n").map((line, i) => (
-          <div key={i} className={line.startsWith("[") ? "font-semibold text-blue-600" : ""}>
-            {line}
+          <button
+            onClick={handleSearch}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 rounded-lg"
+          >
+            {loading ? "Researching..." : "Search"}
+          </button>
+        </div>
+
+        {/* MAIN GRID */}
+        <div className="grid grid-cols-12 gap-6">
+
+          {/* TRACE PANEL */}
+          <div className="col-span-3 bg-white rounded-xl p-4 shadow">
+            <h2 className="text-xl font-semibold mb-4">
+              Agent Trace
+            </h2>
+
+            <div className="space-y-4">
+              {trace.map((t, index) => (
+                <div
+                  key={index}
+                  className="border-l-4 border-blue-500 pl-3"
+                >
+                  <div className="font-semibold capitalize text-blue-700">
+                    {t.agent}
+                  </div>
+
+                  <div className="text-sm text-gray-700 whitespace-pre-wrap">
+                    {typeof t.content === "string"
+                      ? t.content
+                      : JSON.stringify(t.content, null, 2)}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
+
+          {/* ANSWER PANEL */}
+          <div className="col-span-6 bg-white rounded-xl p-6 shadow">
+            <h2 className="text-xl font-semibold mb-4">
+              Research Answer
+            </h2>
+
+            <div className="whitespace-pre-wrap text-gray-800 leading-7">
+              {answer || "Waiting for response..."}
+            </div>
+          </div>
+
+          {/* SOURCES PANEL */}
+          <div className="col-span-3 bg-white rounded-xl p-4 shadow">
+            <h2 className="text-xl font-semibold mb-4">
+              Sources
+            </h2>
+
+            <div className="space-y-4">
+              {sources.map((source, index) => (
+                <div
+                  key={index}
+                  className="border rounded-lg p-3"
+                >
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-blue-600 hover:underline"
+                  >
+                    {source.title}
+                  </a>
+
+                  <p className="text-sm text-gray-600 mt-2">
+                    {source.content}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* CRITIC PANEL */}
+        <div className="mt-6 bg-white rounded-xl p-6 shadow">
+          <h2 className="text-xl font-semibold mb-4">
+            Critic Evaluation
+          </h2>
+
+          <div className="whitespace-pre-wrap text-gray-700">
+            {critic || "No evaluation yet"}
+          </div>
+        </div>
       </div>
     </main>
   );
