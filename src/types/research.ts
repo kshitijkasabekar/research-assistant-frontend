@@ -1,21 +1,29 @@
-export interface Source {
-  title: string;
-  url: string;
-  snippet: string;
+export interface Claim {
+  paper: string;
+  topic: string;
+  claim: string;
+  evidence: string;
+  limitations: string;
 }
 
-export interface TraceStep {
-  agent: string;
-  output: string;
+export interface ConflictAnalysis {
+  agreements: string[];
+  conflicts: string[];
+  open_questions: string[];
+}
+
+export interface HypothesisValidation {
+  verdict: string;
+  confidence: number;
+  reasoning: string;
+  supporting_evidence: string[];
+  contradicting_evidence: string[];
 }
 
 export interface ResearchResponse {
+  claims: Claim[];
+  conflicts: ConflictAnalysis;
+  hypothesis_validation: HypothesisValidation;
   answer: string;
-  sources: Source[];
-  trace: TraceStep[];
-  confidence: number;
-  metrics: {
-    latency: number;
-    sources_used: number;
-  };
+  critique: string;
 }
