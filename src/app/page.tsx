@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 import VerdictCard from "../components/VerdictCard";
 import ConsensusPanel from "../components/Consensus";
 import ConflictPanel from "../components/ConflictPanel";
@@ -22,7 +23,10 @@ interface ResearchData {
     verdict: string;
     confidence: number;
     reasoning: string;
+    supporting_evidence?: string[];
+    contradicting_evidence?: string[];
   };
+
   conflicts: {
     agreements: string[];
     conflicts: string[];
@@ -31,12 +35,13 @@ interface ResearchData {
 }
 
 export default function Home() {
-  const [query, setQuery] = useState<string>("");
+  const [query, setQuery] = useState("");
+  const [answer, setAnswer] = useState("");
 
-  const [answer, setAnswer] = useState<string>("");
   const [trace, setTrace] = useState<TraceEvent[]>([]);
   const [sources, setSources] = useState<SourceEvent[]>([]);
-  const [critic, setCritic] = useState<string>("");
+  const [critic, setCritic] = useState("");
+  const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ResearchData>({
     hypothesis_validation: {
       verdict: "",
@@ -50,16 +55,27 @@ export default function Home() {
     },
   });
 
-  const [loading, setLoading] = useState<boolean>(false);
-
   const handleSearch = async () => {
     setLoading(true);
 
-    // Reset state
     setAnswer("");
     setTrace([]);
     setSources([]);
     setCritic("");
+
+    setData({
+      hypothesis_validation: {
+        verdict: "",
+        confidence: 0,
+        reasoning: "",
+      },
+
+      conflicts: {
+        agreements: [],
+        conflicts: [],
+        open_questions: [],
+      },
+    });
 
     const res = await fetch(
       `http://localhost:8000/research?query=${encodeURIComponent(query)}`
@@ -71,7 +87,8 @@ export default function Home() {
     }
 
     const reader = res.body.getReader();
-    const decoder = new TextDecoder("utf-8");
+
+    const decoder = new TextDecoder();
 
     while (true) {
       const { done, value } = await reader.read();
@@ -85,10 +102,10 @@ export default function Home() {
       for (const line of lines) {
         if (!line.startsWith("data: ")) continue;
 
-        const jsonStr = line.replace("data: ", "");
-
         try {
-          const event = JSON.parse(jsonStr);
+          const event = JSON.parse(
+            line.replace("data: ", "")
+          );
 
           switch (event.type) {
             case "trace":
@@ -120,9 +137,29 @@ export default function Home() {
               setCritic(event.content);
               break;
 
+            case "hypothesis_validation":
+
+              setData((prev) => ({
+                ...prev,
+                hypothesis_validation:
+                  event.data,
+              }));
+
+              break;
+
+            case "conflicts":
+
+              setData((prev) => ({
+                ...prev,
+                conflicts: event.data,
+              }));
+
+              break;
+
             default:
               break;
           }
+
         } catch (err) {
           console.error("Failed to parse SSE event:", err);
         }
@@ -137,17 +174,25 @@ export default function Home() {
       <div className="max-w-7xl mx-auto">
 
         {/* HEADER */}
-        <h1 className="text-4xl font-bold mb-6">
-          Autonomous Research Agent
+        <h1 className="text-4xl font-bold mb-2">
+          Autonomous Scientific Reasoning Engine
         </h1>
 
-        {/* QUERY INPUT */}
+        <p className="text-gray-600 mb-8">
+          Multi-Agent Research System with
+          Claim Extraction, Conflict Analysis,
+          Hypothesis Validation and Critique.
+        </p>
+
+        {/* QUERY */}
         <div className="flex gap-4 mb-8">
           <input
             className="flex-1 border border-gray-300 rounded-lg p-4 bg-white"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask a deep research question..."
+            onChange={(e) =>
+              setQuery(e.target.value)
+            }
+            placeholder="Ask a scientific research question..."
           />
 
           <button
@@ -155,14 +200,53 @@ export default function Home() {
             disabled={loading}
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 rounded-lg"
           >
-            {loading ? "Researching..." : "Search"}
+            {loading
+              ? "Researching..."
+              : "Research"}
           </button>
+        </div>
+
+        {/* ANALYSIS DASHBOARD */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+          <VerdictCard
+            verdict={
+              data.hypothesis_validation
+                .verdict
+            }
+            confidence={
+              data.hypothesis_validation
+                .confidence
+            }
+            reasoning={
+              data.hypothesis_validation
+                .reasoning
+            }
+          />
+
+          <ConsensusPanel
+            agreements={
+              data.conflicts.agreements
+            }
+          />
+
+          <ConflictPanel
+            conflicts={
+              data.conflicts.conflicts
+            }
+          />
+
+          <OpenQuestionsPanel
+            questions={
+              data.conflicts.open_questions
+            }
+          />
+
         </div>
 
         {/* MAIN GRID */}
         <div className="grid grid-cols-12 gap-6">
 
-          {/* TRACE PANEL */}
+          {/* TRACE */}
           <div className="col-span-3 bg-white rounded-xl p-4 shadow">
             <h2 className="text-xl font-semibold mb-4">
               Agent Trace
@@ -188,18 +272,31 @@ export default function Home() {
             </div>
           </div>
 
-          {/* ANSWER PANEL */}
+          {/* REPORT */}
+
           <div className="col-span-6 bg-white rounded-xl p-6 shadow">
+
             <h2 className="text-xl font-semibold mb-4">
-              Research Answer
+              Research Report
             </h2>
 
-            <div className="whitespace-pre-wrap text-gray-800 leading-7">
-              {answer || "Waiting for response..."}
+            <div className="prose max-w-none">
+
+              {answer ? (
+                <ReactMarkdown>
+                  {answer}
+                </ReactMarkdown>
+              ) : (
+                <div className="text-gray-500">
+                  Waiting for report...
+                </div>
+              )}
+
             </div>
+
           </div>
 
-          {/* SOURCES PANEL */}
+          {/* SOURCES */}
           <div className="col-span-3 bg-white rounded-xl p-4 shadow">
             <h2 className="text-xl font-semibold mb-4">
               Sources
@@ -207,59 +304,40 @@ export default function Home() {
 
             <div className="space-y-4">
               {sources.map((source, index) => (
-                <div
-                  key={index}
-                  className="border rounded-lg p-3"
-                >
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-blue-600 hover:underline"
+                  <div
+                    key={index}
+                    className="border rounded-lg p-3"
                   >
-                    {source.title}
-                  </a>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-blue-600 hover:underline"
+                    >
+                      {source.title}
+                    </a>
 
-                  <p className="text-sm text-gray-600 mt-2">
-                    {source.content}
-                  </p>
-                </div>
+                    <p className="text-sm text-gray-600 mt-2">
+                      {source.content}
+                    </p>
+                  </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* CRITIC PANEL */}
+        {/* CRITIC */}
         <div className="mt-6 bg-white rounded-xl p-6 shadow">
           <h2 className="text-xl font-semibold mb-4">
             Critic Evaluation
           </h2>
 
           <div className="whitespace-pre-wrap text-gray-700">
-            {critic || "No evaluation yet"}
+            {critic ||
+              "No evaluation available"}
           </div>
         </div>
 
-        {/* ANALYSIS GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
-          <VerdictCard
-            verdict={data.hypothesis_validation.verdict}
-            confidence={data.hypothesis_validation.confidence}
-            reasoning={data.hypothesis_validation.reasoning}
-          />
-
-          <ConsensusPanel
-            agreements={data.conflicts.agreements}
-          />
-
-          <ConflictPanel
-            conflicts={data.conflicts.conflicts}
-          />
-
-          <OpenQuestionsPanel
-            questions={data.conflicts.open_questions}
-          />
-        </div>
       </div>
     </main>
   );
