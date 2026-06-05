@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import VerdictCard from "../components/VerdictCard";
+import ConsensusPanel from "../components/Consensus";
+import ConflictPanel from "../components/ConflictPanel";
+import OpenQuestionsPanel from "../components/OpenQuestionsPanel";
 
 interface TraceEvent {
   agent: string;
@@ -13,6 +17,19 @@ interface SourceEvent {
   content: string;
 }
 
+interface ResearchData {
+  hypothesis_validation: {
+    verdict: string;
+    confidence: number;
+    reasoning: string;
+  };
+  conflicts: {
+    agreements: string[];
+    conflicts: string[];
+    open_questions: string[];
+  };
+}
+
 export default function Home() {
   const [query, setQuery] = useState<string>("");
 
@@ -20,6 +37,18 @@ export default function Home() {
   const [trace, setTrace] = useState<TraceEvent[]>([]);
   const [sources, setSources] = useState<SourceEvent[]>([]);
   const [critic, setCritic] = useState<string>("");
+  const [data, setData] = useState<ResearchData>({
+    hypothesis_validation: {
+      verdict: "",
+      confidence: 0,
+      reasoning: "",
+    },
+    conflicts: {
+      agreements: [],
+      conflicts: [],
+      open_questions: [],
+    },
+  });
 
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -209,6 +238,27 @@ export default function Home() {
           <div className="whitespace-pre-wrap text-gray-700">
             {critic || "No evaluation yet"}
           </div>
+        </div>
+
+        {/* ANALYSIS GRID */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+          <VerdictCard
+            verdict={data.hypothesis_validation.verdict}
+            confidence={data.hypothesis_validation.confidence}
+            reasoning={data.hypothesis_validation.reasoning}
+          />
+
+          <ConsensusPanel
+            agreements={data.conflicts.agreements}
+          />
+
+          <ConflictPanel
+            conflicts={data.conflicts.conflicts}
+          />
+
+          <OpenQuestionsPanel
+            questions={data.conflicts.open_questions}
+          />
         </div>
       </div>
     </main>
