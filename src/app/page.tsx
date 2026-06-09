@@ -6,6 +6,7 @@ import VerdictCard from "../components/VerdictCard";
 import ConsensusPanel from "../components/Consensus";
 import ConflictPanel from "../components/ConflictPanel";
 import OpenQuestionsPanel from "../components/OpenQuestionsPanel";
+import ClaimsPanel from "../components/ClaimsPanel";
 
 interface TraceEvent {
   agent: string;
@@ -261,6 +262,10 @@ export default function Home() {
           />
 
         </div>
+
+        <ClaimsPanel
+          claims={data.claims}
+        />
 
         {/* MAIN GRID */}
         <div className="grid grid-cols-12 gap-6">
