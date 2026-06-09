@@ -18,7 +18,17 @@ interface SourceEvent {
   content: string;
 }
 
+interface Claim {
+  paper: string;
+  topic: string;
+  claim: string;
+  evidence: string;
+  limitations: string;
+}
+
 interface ResearchData {
+  claims: Claim[];
+  
   hypothesis_validation: {
     verdict: string;
     confidence: number;
@@ -53,6 +63,7 @@ export default function Home() {
       conflicts: [],
       open_questions: [],
     },
+    claims: [],
   });
 
   const handleSearch = async () => {
@@ -75,6 +86,7 @@ export default function Home() {
         conflicts: [],
         open_questions: [],
       },
+      claims: [],
     });
 
     const res = await fetch(
