@@ -130,6 +130,13 @@ export default function Home() {
               ]);
               break;
 
+            case "claims":
+              setData((prev) => ({
+                ...prev,
+                claims: event.data,
+              }));
+              break;
+
             case "source":
               setSources((prev) => [
                 ...prev,
