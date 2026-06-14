@@ -45,6 +45,16 @@ interface ResearchData {
   };
 }
 
+interface Agreement {
+  papers: string[];
+  claims: string[];
+}
+
+interface OpenQuestion {
+  topic: string;
+  questions: string[];
+}
+
 export default function Home() {
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState("");
