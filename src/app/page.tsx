@@ -27,6 +27,17 @@ interface Claim {
   limitations: string;
 }
 
+
+interface Agreement {
+  papers: string[];
+  claims: string[];
+}
+
+interface OpenQuestion {
+  topic: string;
+  questions: string[];
+}
+
 interface ResearchData {
   claims: Claim[];
   
@@ -39,20 +50,10 @@ interface ResearchData {
   };
 
   conflicts: {
-    agreements: string[];
-    conflicts: string[];
-    open_questions: string[];
+    agreements: Agreement[];
+    conflicts: any[];
+    open_questions: OpenQuestion[];
   };
-}
-
-interface Agreement {
-  papers: string[];
-  claims: string[];
-}
-
-interface OpenQuestion {
-  topic: string;
-  questions: string[];
 }
 
 export default function Home() {
@@ -70,9 +71,9 @@ export default function Home() {
       reasoning: "",
     },
     conflicts: {
-      agreements: [],
+      agreements: [] as Agreement[],
       conflicts: [],
-      open_questions: [],
+      open_questions: [] as OpenQuestion[],
     },
     claims: [],
   });
@@ -93,9 +94,9 @@ export default function Home() {
       },
 
       conflicts: {
-        agreements: [],
+        agreements: [] as Agreement[],
         conflicts: [],
-        open_questions: [],
+        open_questions: [] as OpenQuestion[],
       },
       claims: [],
     });
@@ -253,12 +254,6 @@ export default function Home() {
             }
           />
 
-          <ConsensusPanel
-            agreements={
-              data.conflicts.agreements
-            }
-          />
-
           <ConflictPanel
             conflicts={
               data.conflicts.conflicts
@@ -266,9 +261,7 @@ export default function Home() {
           />
 
           <OpenQuestionsPanel
-            questions={
-              data.conflicts.open_questions
-            }
+            questions={data.conflicts.open_questions}
           />
 
         </div>

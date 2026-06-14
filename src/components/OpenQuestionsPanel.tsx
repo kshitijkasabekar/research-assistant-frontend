@@ -1,5 +1,10 @@
-type Props = {
+type OpenQuestion = {
+  topic: string;
   questions: string[];
+};
+
+type Props = {
+  questions: OpenQuestion[];
 };
 
 export default function OpenQuestionsPanel({
@@ -13,7 +18,14 @@ export default function OpenQuestionsPanel({
 
       <ul className="mt-3 list-disc pl-5">
         {questions.map((q, i) => (
-          <li key={i}>{q}</li>
+          <li key={i}>
+            <strong>{q.topic}</strong>
+            <ul className="list-circle pl-5">
+              {q.questions.map((question, j) => (
+                <li key={j}>{question}</li>
+              ))}
+            </ul>
+          </li>
         ))}
       </ul>
     </div>
