@@ -266,10 +266,6 @@ export default function Home() {
 
         </div>
 
-        <ClaimsPanel
-          claims={data.claims}
-        />
-
         {/* MAIN GRID */}
         <div className="grid grid-cols-12 gap-6">
 
@@ -352,6 +348,10 @@ export default function Home() {
             </div>
           </div>
         </div>
+
+        <ClaimsPanel
+          claims={data.claims}
+        />
 
         {/* CRITIC */}
         <div className="mt-6 bg-white rounded-xl p-6 shadow">
