@@ -179,6 +179,7 @@ export default function Home() {
               break;
 
             case "conflicts":
+              console.log("Received conflicts:", event.data);
 
               setData((prev) => ({
                 ...prev,
