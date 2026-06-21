@@ -1,6 +1,6 @@
 type OpenQuestion = {
-  topic?: string;
-  questions?: string[];
+  paper: string;
+  question: string;
 };
 
 type Props = {
@@ -21,22 +21,18 @@ export default function OpenQuestionsPanel({
           No open questions found.
         </p>
       ) : (
-        questions.map((section, idx) => (
+        questions.map((item, idx) => (
           <div
             key={idx}
             className="border rounded-lg p-4 mb-4"
           >
-            <h3 className="font-semibold text-blue-700">
-              {section.topic || "Unknown Topic"}
+            <h3 className="font-semibold text-blue-700 mb-2">
+              {item.paper}
             </h3>
 
-            <ul className="list-disc ml-5 mt-2">
-              {(section.questions || []).map(
-                (q, i) => (
-                  <li key={i}>{q}</li>
-                )
-              )}
-            </ul>
+            <p className="text-gray-700">
+              {item.question}
+            </p>
           </div>
         ))
       )}
