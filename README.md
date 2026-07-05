@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Autonomous Research Engine Frontend
 
-## Getting Started
+This project is the frontend for an autonomous research assistant built with Next.js. It lets a user ask a scientific or technical research question, sends that query to a local research backend, and renders a structured research report in real time.
 
-First, run the development server:
+## What this app does
+
+The interface is designed to help users explore a research topic through a multi-part analysis experience:
+
+- A query box for entering research questions
+- A streaming research report that updates as the backend responds
+- A verdict card with confidence and reasoning
+- Extracted claims with supporting evidence and limitations
+- Conflict analysis for disagreement between sources
+- Consensus view for overlapping claims across papers
+- Open questions panel for unresolved gaps
+- An agent trace panel that shows the internal reasoning flow
+- A sources panel with linked research material
+
+## Tech stack
+
+- Next.js 16
+- React 19
+- TypeScript
+- Tailwind CSS
+- React Markdown
+
+## Project structure
+
+- src/app/page.tsx: main page and streaming research UI
+- src/components/: reusable UI panels and cards
+- src/services/utils.ts: helper functions for formatting and display
+- src/types/research.ts: shared TypeScript interfaces for research data
+
+## Prerequisites
+
+Before running this app, make sure you have:
+
+- Node.js 18+ (recommended 20+)
+- A research backend running locally on port 8000
+
+The frontend calls the backend endpoint:
+
+```text
+GET http://localhost:8000/research?query=your-question
+```
+
+It expects streaming event responses such as:
+
+- trace
+- claims
+- source
+- token
+- critic
+- hypothesis_validation
+- conflicts
+
+## Getting started
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Start the backend service that the frontend depends on.
+
+3. Start the frontend development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+4. Open http://localhost:3000 in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Available scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run dev
+npm run build
+npm run start
+npm run lint
+```
 
-## Learn More
+## Development notes
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- This app is currently wired for local development and expects a backend running on localhost:8000.
+- The UI is fully client-side and uses a streaming fetch flow to progressively render research results.
+- The design emphasizes clarity for research synthesis, not just simple chatbot-style answers.
