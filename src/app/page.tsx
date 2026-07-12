@@ -7,7 +7,9 @@ import ConsensusPanel from "../components/Consensus";
 import ConflictPanel from "../components/ConflictPanel";
 import OpenQuestionsPanel from "../components/OpenQuestionsPanel";
 import ClaimsPanel from "../components/ClaimsPanel";
+import ResearchGapPanel from "../components/ResearchGapPanel";
 import { SkeletonCard } from "../components/Skeleton";
+import type { ResearchGap } from "../types/research";
 
 interface TraceEvent {
   agent: string;
@@ -40,6 +42,7 @@ interface OpenQuestion {
 
 interface ResearchData {
   claims: Claim[];
+  research_gaps: ResearchGap[];
 
   hypothesis_validation: {
     verdict: string;
@@ -77,6 +80,7 @@ export default function Home() {
       open_questions: [] as OpenQuestion[],
     },
     claims: [],
+    research_gaps: [],
   });
 
   const handleSearch = async () => {
@@ -106,6 +110,7 @@ export default function Home() {
         open_questions: [] as OpenQuestion[],
       },
       claims: [],
+      research_gaps: [],
     });
 
     try {
@@ -189,6 +194,19 @@ export default function Home() {
                 setData((prev) => ({
                   ...prev,
                   conflicts: event.data,
+                }));
+                break;
+
+              case "research_gaps":
+              case "gaps":
+              case "research_gap":
+                setData((prev) => ({
+                  ...prev,
+                  research_gaps: Array.isArray(event.data)
+                    ? event.data
+                    : Array.isArray(event.data?.gaps)
+                      ? event.data.gaps
+                      : [],
                 }));
                 break;
 
@@ -430,6 +448,13 @@ export default function Home() {
         {data.claims.length > 0 && (
           <div className="mt-8">
             <ClaimsPanel claims={data.claims} />
+          </div>
+        )}
+
+        {/* RESEARCH GAPS */}
+        {data.research_gaps.length > 0 && (
+          <div className="mt-8">
+            <ResearchGapPanel gaps={data.research_gaps} />
           </div>
         )}
 

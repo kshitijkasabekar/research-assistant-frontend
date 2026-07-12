@@ -12,6 +12,14 @@ type Props = {
 export default function ResearchGapPanel({
   gaps,
 }: Props) {
+  if (!gaps.length) {
+    return (
+      <div className="border rounded-lg p-4 bg-white shadow">
+        <h2 className="text-xl font-bold mb-4">Research Gaps</h2>
+        <p className="text-gray-500">No research gaps identified yet.</p>
+      </div>
+    );
+  }
 
   return (
 
