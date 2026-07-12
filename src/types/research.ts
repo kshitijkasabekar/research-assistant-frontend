@@ -27,3 +27,10 @@ export interface ResearchResponse {
   answer: string;
   critique: string;
 }
+
+export interface ResearchGap {
+    title: string;
+    description: string;
+    importance: string;
+    possible_future_work: string;
+}
