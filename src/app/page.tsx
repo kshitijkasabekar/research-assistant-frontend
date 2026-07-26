@@ -130,93 +130,104 @@ export default function Home() {
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      let buffer = "";
+
+      const processLine = (line: string) => {
+        if (!line.startsWith("data: ")) return;
+
+        try {
+          const event = JSON.parse(line.slice(6));
+
+          switch (event.type) {
+            case "trace":
+              setTrace((prev) => [
+                ...prev,
+                {
+                  agent: event.agent,
+                  content: event.content,
+                },
+              ]);
+              break;
+
+            case "claims":
+              setData((prev) => ({
+                ...prev,
+                claims: event.data,
+              }));
+              break;
+
+            case "source":
+              setSources((prev) => [
+                ...prev,
+                {
+                  title: event.title,
+                  url: event.url,
+                  content: event.content,
+                },
+              ]);
+              break;
+
+            case "token":
+              setAnswer((prev) => prev + event.content);
+              break;
+
+            case "critic":
+              setCritic(event.content);
+              break;
+
+            case "hypothesis_validation":
+              setData((prev) => ({
+                ...prev,
+                hypothesis_validation: event.data,
+              }));
+              break;
+
+            case "conflicts":
+              console.log("Received conflicts:", event.data);
+              setData((prev) => ({
+                ...prev,
+                conflicts: event.data,
+              }));
+              break;
+
+            case "research_gaps":
+            case "gaps":
+            case "research_gap":
+              setData((prev) => ({
+                ...prev,
+                research_gaps: Array.isArray(event.data)
+                  ? event.data
+                  : Array.isArray(event.data?.gaps)
+                    ? event.data.gaps
+                    : [],
+              }));
+              break;
+
+            default:
+              break;
+          }
+        } catch (err) {
+          console.error("Failed to parse SSE event:", err);
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
 
         if (done) break;
 
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
 
         for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-
-          try {
-            const event = JSON.parse(line.replace("data: ", ""));
-
-            switch (event.type) {
-              case "trace":
-                setTrace((prev) => [
-                  ...prev,
-                  {
-                    agent: event.agent,
-                    content: event.content,
-                  },
-                ]);
-                break;
-
-              case "claims":
-                setData((prev) => ({
-                  ...prev,
-                  claims: event.data,
-                }));
-                break;
-
-              case "source":
-                setSources((prev) => [
-                  ...prev,
-                  {
-                    title: event.title,
-                    url: event.url,
-                    content: event.content,
-                  },
-                ]);
-                break;
-
-              case "token":
-                setAnswer((prev) => prev + event.content);
-                break;
-
-              case "critic":
-                setCritic(event.content);
-                break;
-
-              case "hypothesis_validation":
-                setData((prev) => ({
-                  ...prev,
-                  hypothesis_validation: event.data,
-                }));
-                break;
-
-              case "conflicts":
-                console.log("Received conflicts:", event.data);
-                setData((prev) => ({
-                  ...prev,
-                  conflicts: event.data,
-                }));
-                break;
-
-              case "research_gaps":
-              case "gaps":
-              case "research_gap":
-                setData((prev) => ({
-                  ...prev,
-                  research_gaps: Array.isArray(event.data)
-                    ? event.data
-                    : Array.isArray(event.data?.gaps)
-                      ? event.data.gaps
-                      : [],
-                }));
-                break;
-
-              default:
-                break;
-            }
-          } catch (err) {
-            console.error("Failed to parse SSE event:", err);
-          }
+          processLine(line);
         }
+      }
+
+      // Flush any remaining buffered line after the stream ends
+      if (buffer.trim()) {
+        processLine(buffer);
       }
     } catch (err) {
       console.error("Research failed:", err);
