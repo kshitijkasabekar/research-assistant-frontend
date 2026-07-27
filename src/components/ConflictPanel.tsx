@@ -1,66 +1,98 @@
 type Conflict = {
-  papers: string[];
-  conflict: string;
+  papers?: string[];
+  conflict?: string;
+  analysis?: string;
+  description?: string;
 };
 
 type Props = {
-  conflicts: Conflict[];
+  conflicts?: Conflict[] | string[] | null;
 };
 
-export default function ConflictPanel({
-  conflicts,
-}: Props) {
+function asStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string => typeof item === "string" && item.trim().length > 0
+    );
+  }
+  if (typeof value === "string" && value.trim()) {
+    return [value];
+  }
+  return [];
+}
+
+function normalizeConflicts(
+  conflicts: Conflict[] | string[] | null | undefined
+): { papers: string[]; conflict: string }[] {
+  if (!Array.isArray(conflicts)) return [];
+
+  return conflicts
+    .map((item) => {
+      if (typeof item === "string") {
+        return { papers: [] as string[], conflict: item };
+      }
+
+      const papers = asStringList(item?.papers);
+      const conflict =
+        (typeof item?.conflict === "string" && item.conflict) ||
+        (typeof item?.analysis === "string" && item.analysis) ||
+        (typeof item?.description === "string" && item.description) ||
+        "";
+
+      if (!conflict && papers.length === 0) return null;
+      return { papers, conflict: conflict || "Conflict details unavailable." };
+    })
+    .filter(
+      (item): item is { papers: string[]; conflict: string } => item !== null
+    );
+}
+
+export default function ConflictPanel({ conflicts }: Props) {
+  const safeConflicts = normalizeConflicts(conflicts);
+
   return (
-    <div className="border-2 border-red-200 rounded-lg p-6 bg-gradient-to-br from-white to-red-50 shadow-md">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-red-900 flex items-center gap-2">
-          ⚠️ Research Conflicts
-        </h2>
-        {conflicts.length > 0 && (
-          <span className="text-sm font-bold px-3 py-1 bg-red-100 text-red-800 rounded-full">
-            {conflicts.length} conflict{conflicts.length !== 1 ? 's' : ''}
+    <div className="border border-red-200 rounded-xl p-5 bg-white h-full">
+      <div className="flex items-center justify-between mb-5 gap-2">
+        <h2 className="text-lg font-semibold text-slate-900">Conflicts</h2>
+        {safeConflicts.length > 0 && (
+          <span className="text-xs font-semibold px-2.5 py-1 bg-red-50 text-red-800 rounded-md">
+            {safeConflicts.length}
           </span>
         )}
       </div>
 
-      {conflicts.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="text-gray-400 text-lg">✓</div>
-          <p className="text-gray-500 mt-2">No conflicts detected.</p>
-        </div>
+      {safeConflicts.length === 0 ? (
+        <p className="text-slate-500 text-sm py-4">No conflicts detected.</p>
       ) : (
-        conflicts.map((item, index) => (
+        safeConflicts.map((item, index) => (
           <div
             key={index}
-            className="border border-red-300 rounded-lg p-5 mb-4 bg-white hover:shadow-md transition-shadow"
+            className="border border-red-100 rounded-lg p-4 mb-3 last:mb-0 bg-red-50/40"
           >
-            <div className="flex items-start gap-3 mb-4">
-              <span className="text-2xl text-red-600 flex-shrink-0">⚔️</span>
-              <div className="flex-1">
-                <h3 className="font-bold text-red-800 text-base mb-2">
-                  Conflicting Papers
+            {item.papers.length > 0 && (
+              <>
+                <h3 className="font-medium text-red-900 text-sm mb-2">
+                  Conflicting papers
                 </h3>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5 mb-3">
                   {item.papers.map((paper, i) => (
                     <span
                       key={i}
-                      className="inline-block bg-red-100 text-red-800 text-xs font-semibold px-3 py-1 rounded-full"
+                      className="inline-block bg-white border border-red-200 text-red-800 text-xs font-medium px-2.5 py-1 rounded-md"
                     >
                       {paper}
                     </span>
                   ))}
                 </div>
-              </div>
-            </div>
+              </>
+            )}
 
-            <div className="border-t border-red-100 pt-4">
-              <h3 className="font-bold text-gray-900 text-sm uppercase tracking-wide mb-2">
-                Analysis
-              </h3>
-              <p className="text-gray-700 text-sm leading-relaxed">
-                {item.conflict}
-              </p>
-            </div>
+            <h3 className="font-medium text-slate-700 text-xs uppercase tracking-wide mb-1.5">
+              Analysis
+            </h3>
+            <p className="text-slate-700 text-sm leading-relaxed">
+              {item.conflict}
+            </p>
           </div>
         ))
       )}
