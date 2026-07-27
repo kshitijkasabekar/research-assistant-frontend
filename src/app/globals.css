@@ -3,9 +3,6 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-}
-
-@theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -22,7 +19,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Smooth animations */
@@ -47,7 +44,8 @@ body {
 }
 
 @keyframes pulse-subtle {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -57,44 +55,71 @@ body {
 
 /* Prose styling for markdown content */
 .prose {
-  @apply text-gray-800;
+  color: #1f2937;
 }
 
 .prose h1 {
-  @apply text-2xl font-bold mb-4;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
 }
 
 .prose h2 {
-  @apply text-xl font-bold mb-3 mt-6;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  margin-top: 1.5rem;
 }
 
 .prose h3 {
-  @apply text-lg font-semibold mb-2 mt-4;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  margin-top: 1rem;
 }
 
 .prose p {
-  @apply mb-3 leading-relaxed;
+  margin-bottom: 0.75rem;
+  line-height: 1.625;
 }
 
 .prose ul,
 .prose ol {
-  @apply mb-3 ml-4;
+  margin-bottom: 0.75rem;
+  margin-left: 1rem;
 }
 
 .prose li {
-  @apply mb-1;
+  margin-bottom: 0.25rem;
 }
 
 .prose code {
-  @apply bg-gray-100 rounded px-2 py-1 text-sm font-mono;
+  background-color: #f3f4f6;
+  border-radius: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 .prose pre {
-  @apply bg-gray-900 text-gray-100 p-4 rounded-lg overflow-x-auto mb-3;
+  background-color: #111827;
+  color: #f3f4f6;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
 }
 
 .prose a {
-  @apply text-blue-600 hover:underline;
+  color: #2563eb;
+}
+
+.prose a:hover {
+  text-decoration: underline;
 }
 
 /* Scrollbar styling */
@@ -131,13 +156,21 @@ body {
 
 /* Card hover effects */
 .card-hover {
-  @apply transition-all duration-300 hover:shadow-lg hover:scale-105;
+  transition-property: all;
+  transition-duration: 300ms;
+}
+
+.card-hover:hover {
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  transform: scale(1.05);
 }
 
 /* Focus states for accessibility */
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  @apply outline-2 outline-offset-2 outline-blue-500;
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
 }
-
