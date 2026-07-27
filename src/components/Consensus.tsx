@@ -1,71 +1,109 @@
 type Agreement = {
-  papers: string[];
-  claims: string[];
+  papers?: string[];
+  claims?: string[];
+  agreement?: string;
+  text?: string;
 };
 
 type Props = {
-  agreements: Agreement[];
+  agreements?: Agreement[] | string[] | null;
 };
 
-export default function ConsensusPanel({
-  agreements,
-}: Props) {
+function asStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string => typeof item === "string" && item.trim().length > 0
+    );
+  }
+  if (typeof value === "string" && value.trim()) {
+    return [value];
+  }
+  return [];
+}
+
+function normalizeAgreements(
+  agreements: Agreement[] | string[] | null | undefined
+): { papers: string[]; claims: string[] }[] {
+  if (!Array.isArray(agreements)) return [];
+
+  return agreements
+    .map((item) => {
+      if (typeof item === "string") {
+        return { papers: [] as string[], claims: [item] };
+      }
+
+      const papers = asStringList(item?.papers);
+      const claims = asStringList(
+        item?.claims ?? item?.agreement ?? item?.text
+      );
+
+      if (papers.length === 0 && claims.length === 0) {
+        return null;
+      }
+
+      return { papers, claims };
+    })
+    .filter((item): item is { papers: string[]; claims: string[] } => item !== null);
+}
+
+export default function ConsensusPanel({ agreements }: Props) {
+  const safeAgreements = normalizeAgreements(agreements);
+
   return (
-    <div className="border-2 border-green-200 rounded-lg p-6 bg-gradient-to-br from-white to-green-50 shadow-md">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-green-900 flex items-center gap-2">
-          ✓ Research Consensus
-        </h2>
-        {agreements.length > 0 && (
-          <span className="text-sm font-bold px-3 py-1 bg-green-100 text-green-800 rounded-full">
-            {agreements.length} agreement{agreements.length !== 1 ? 's' : ''}
+    <div className="border border-green-200 rounded-xl p-5 bg-white h-full">
+      <div className="flex items-center justify-between mb-5 gap-2">
+        <h2 className="text-lg font-semibold text-slate-900">Consensus</h2>
+        {safeAgreements.length > 0 && (
+          <span className="text-xs font-semibold px-2.5 py-1 bg-green-50 text-green-800 rounded-md">
+            {safeAgreements.length}
           </span>
         )}
       </div>
 
-      {agreements.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="text-gray-400 text-lg">—</div>
-          <p className="text-gray-500 mt-2">No consensus found.</p>
-        </div>
+      {safeAgreements.length === 0 ? (
+        <p className="text-slate-500 text-sm py-4">No consensus found yet.</p>
       ) : (
-        agreements.map((agreement, index) => (
+        safeAgreements.map((agreement, index) => (
           <div
             key={index}
-            className="border border-green-300 rounded-lg p-5 mb-4 bg-white hover:shadow-md transition-shadow"
+            className="border border-green-100 rounded-lg p-4 mb-3 last:mb-0 bg-green-50/40"
           >
-            <div className="mb-4">
-              <h3 className="font-bold text-green-800 text-base mb-3 flex items-center gap-2">
-                <span>📚</span> Supporting Papers
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {agreement.papers.map((paper, i) => (
-                  <span
-                    key={i}
-                    className="inline-block bg-green-100 text-green-800 text-xs font-semibold px-3 py-1 rounded-full"
-                  >
-                    {paper}
-                  </span>
-                ))}
-              </div>
-            </div>
+            {agreement.papers.length > 0 && (
+              <>
+                <h3 className="font-medium text-green-900 text-sm mb-2">
+                  Supporting papers
+                </h3>
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {agreement.papers.map((paper, i) => (
+                    <span
+                      key={i}
+                      className="inline-block bg-white border border-green-200 text-green-800 text-xs font-medium px-2.5 py-1 rounded-md"
+                    >
+                      {paper}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
 
-            <div className="border-t border-green-100 pt-4">
-              <h3 className="font-bold text-green-800 text-base mb-3 flex items-center gap-2">
-                <span>💡</span> Agreed Claims
-              </h3>
-              <ul className="space-y-2">
-                {agreement.claims.map((claim, i) => (
-                  <li
-                    key={i}
-                    className="text-gray-700 text-sm flex items-start gap-2"
-                  >
-                    <span className="text-green-600 font-bold mt-0.5">•</span>
-                    <span>{claim}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {agreement.claims.length > 0 && (
+              <>
+                <h3 className="font-medium text-green-900 text-sm mb-2">
+                  Agreed claims
+                </h3>
+                <ul className="space-y-1.5">
+                  {agreement.claims.map((claim, i) => (
+                    <li
+                      key={i}
+                      className="text-slate-700 text-sm flex items-start gap-2"
+                    >
+                      <span className="text-green-600 mt-1.5 shrink-0 h-1 w-1 rounded-full bg-green-600" />
+                      <span>{claim}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         ))
       )}
