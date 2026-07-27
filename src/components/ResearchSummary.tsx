@@ -1,7 +1,3 @@
-/**
- * Research Summary component - displays key statistics about the research
- */
-
 import StatsCard from "./StatsCard";
 
 type Props = {
@@ -18,31 +14,11 @@ export default function ResearchSummary({
   conflictCount,
 }: Props) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <StatsCard
-        label="Claims Found"
-        value={claimsCount}
-        icon="📋"
-        color="blue"
-      />
-      <StatsCard
-        label="Sources"
-        value={sourcesCount}
-        icon="📚"
-        color="green"
-      />
-      <StatsCard
-        label="Consensus"
-        value={consensusCount}
-        icon="✅"
-        color="green"
-      />
-      <StatsCard
-        label="Conflicts"
-        value={conflictCount}
-        icon="⚠️"
-        color="red"
-      />
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <StatsCard label="Claims" value={claimsCount} color="blue" />
+      <StatsCard label="Sources" value={sourcesCount} color="green" />
+      <StatsCard label="Consensus" value={consensusCount} color="green" />
+      <StatsCard label="Conflicts" value={conflictCount} color="red" />
     </div>
   );
 }
