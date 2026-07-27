@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import VerdictCard from "../components/VerdictCard";
 import ConsensusPanel from "../components/Consensus";
@@ -8,12 +8,14 @@ import ConflictPanel from "../components/ConflictPanel";
 import OpenQuestionsPanel from "../components/OpenQuestionsPanel";
 import ClaimsPanel from "../components/ClaimsPanel";
 import ResearchGapPanel from "../components/ResearchGapPanel";
+import ResearchSummary from "../components/ResearchSummary";
+import ExpandableSection from "../components/ExpandableSection";
 import { SkeletonCard } from "../components/Skeleton";
 import type { ResearchGap } from "../types/research";
 
 interface TraceEvent {
   agent: string;
-  content: any;
+  content: unknown;
 }
 
 interface SourceEvent {
@@ -43,7 +45,6 @@ interface OpenQuestion {
 interface ResearchData {
   claims: Claim[];
   research_gaps: ResearchGap[];
-
   hypothesis_validation: {
     verdict: string;
     confidence: number;
@@ -51,71 +52,90 @@ interface ResearchData {
     supporting_evidence?: string[];
     contradicting_evidence?: string[];
   };
-
   conflicts: {
     agreements: Agreement[];
-    conflicts: any[];
+    conflicts: { papers: string[]; conflict: string }[];
     open_questions: OpenQuestion[];
   };
 }
+
+const EMPTY_DATA: ResearchData = {
+  hypothesis_validation: {
+    verdict: "",
+    confidence: 0,
+    reasoning: "",
+  },
+  conflicts: {
+    agreements: [],
+    conflicts: [],
+    open_questions: [],
+  },
+  claims: [],
+  research_gaps: [],
+};
+
+const EXAMPLE_QUERIES = [
+  "Does intermittent fasting improve metabolic health in adults?",
+  "What is the evidence for CRISPR off-target effects in clinical use?",
+  "How effective are transformer models for protein structure prediction?",
+];
 
 export default function Home() {
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
-
   const [trace, setTrace] = useState<TraceEvent[]>([]);
   const [sources, setSources] = useState<SourceEvent[]>([]);
   const [critic, setCritic] = useState("");
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<ResearchData>({
-    hypothesis_validation: {
-      verdict: "",
-      confidence: 0,
-      reasoning: "",
-    },
-    conflicts: {
-      agreements: [] as Agreement[],
-      conflicts: [],
-      open_questions: [] as OpenQuestion[],
-    },
-    claims: [],
-    research_gaps: [],
-  });
+  const [hasStarted, setHasStarted] = useState(false);
+  const [data, setData] = useState<ResearchData>(EMPTY_DATA);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const handleSearch = async () => {
-    if (!query.trim()) {
+  const agreements = Array.isArray(data.conflicts?.agreements)
+    ? data.conflicts.agreements
+    : [];
+  const conflicts = Array.isArray(data.conflicts?.conflicts)
+    ? data.conflicts.conflicts
+    : [];
+  const openQuestions = Array.isArray(data.conflicts?.open_questions)
+    ? data.conflicts.open_questions
+    : [];
+
+  const handleStop = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+  };
+
+  const handleSearch = async (overrideQuery?: string) => {
+    const nextQuery = (overrideQuery ?? query).trim();
+    if (!nextQuery) {
       setError("Please enter a research question");
       return;
     }
 
+    if (overrideQuery) {
+      setQuery(overrideQuery);
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setError("");
     setLoading(true);
-
+    setHasStarted(true);
     setAnswer("");
     setTrace([]);
     setSources([]);
     setCritic("");
-
-    setData({
-      hypothesis_validation: {
-        verdict: "",
-        confidence: 0,
-        reasoning: "",
-      },
-
-      conflicts: {
-        agreements: [] as Agreement[],
-        conflicts: [],
-        open_questions: [] as OpenQuestion[],
-      },
-      claims: [],
-      research_gaps: [],
-    });
+    setData(EMPTY_DATA);
 
     try {
       const res = await fetch(
-        `http://localhost:8000/research?query=${encodeURIComponent(query)}`
+        `http://localhost:8000/research?query=${encodeURIComponent(nextQuery)}`,
+        { signal: controller.signal }
       );
 
       if (!res.ok) {
@@ -142,18 +162,12 @@ export default function Home() {
             case "trace":
               setTrace((prev) => [
                 ...prev,
-                {
-                  agent: event.agent,
-                  content: event.content,
-                },
+                { agent: event.agent, content: event.content },
               ]);
               break;
 
             case "claims":
-              setData((prev) => ({
-                ...prev,
-                claims: event.data,
-              }));
+              setData((prev) => ({ ...prev, claims: event.data }));
               break;
 
             case "source":
@@ -183,10 +197,13 @@ export default function Home() {
               break;
 
             case "conflicts":
-              console.log("Received conflicts:", event.data);
               setData((prev) => ({
                 ...prev,
-                conflicts: event.data,
+                conflicts: {
+                  agreements: event.data?.agreements ?? [],
+                  conflicts: event.data?.conflicts ?? [],
+                  open_questions: event.data?.open_questions ?? [],
+                },
               }));
               break;
 
@@ -213,7 +230,6 @@ export default function Home() {
 
       while (true) {
         const { done, value } = await reader.read();
-
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
@@ -225,259 +241,313 @@ export default function Home() {
         }
       }
 
-      // Flush any remaining buffered line after the stream ends
       if (buffer.trim()) {
         processLine(buffer);
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       console.error("Research failed:", err);
       setError(
         err instanceof Error ? err.message : "Failed to complete research"
       );
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       setLoading(false);
     }
   };
 
+  const showResults = hasStarted;
+
   return (
-    <main className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 p-6 md:p-8">
-      <div className="max-w-7xl mx-auto">
+    <main className="min-h-screen bg-slate-50 text-slate-900">
+      <div
+        className={`mx-auto px-6 transition-all duration-300 ${
+          showResults
+            ? "max-w-7xl py-8 md:py-10"
+            : "max-w-3xl min-h-screen flex flex-col justify-center py-16"
+        }`}
+      >
         {/* HEADER */}
-        <div className="mb-10">
-          <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent mb-3">
+        <header className={`animate-fade-in ${showResults ? "mb-8" : "mb-10"}`}>
+          <p className="text-sm font-medium tracking-wide text-blue-700 mb-2">
+            Research synthesis
+          </p>
+          <h1
+            className={`font-semibold tracking-tight text-slate-900 ${
+              showResults ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl"
+            }`}
+          >
             Autonomous Research Engine
           </h1>
-
-          <p className="text-lg text-gray-600 max-w-2xl">
-            Multi-agent system for scientific research analysis with claim
-            extraction, conflict analysis, and hypothesis validation.
+          <p
+            className={`text-slate-600 mt-3 max-w-2xl leading-relaxed ${
+              showResults ? "text-base" : "text-lg"
+            }`}
+          >
+            Multi-agent analysis with claim extraction, conflict detection, and
+            hypothesis validation.
           </p>
-        </div>
+        </header>
 
-        {/* QUERY INPUT */}
-        <div className="bg-white rounded-xl shadow-md p-6 mb-8">
-          <div className="flex flex-col sm:flex-row gap-4">
+        {/* QUERY */}
+        <div
+          className={`bg-white border border-slate-200 rounded-xl p-5 md:p-6 mb-6 animate-slide-in ${
+            showResults ? "" : "shadow-sm"
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row gap-3">
             <input
-              className="flex-1 border-2 border-gray-200 rounded-lg p-4 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-900 placeholder-gray-400"
+              className="flex-1 border border-slate-200 rounded-lg px-4 py-3.5 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-slate-900 placeholder-slate-400"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setError("");
               }}
-              onKeyPress={(e) => e.key === "Enter" && handleSearch()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !loading) {
+                  void handleSearch();
+                }
+              }}
               placeholder="Ask a scientific research question..."
               disabled={loading}
+              aria-label="Research question"
             />
 
-            <button
-              onClick={handleSearch}
-              disabled={loading}
-              className="px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 disabled:from-gray-400 disabled:to-gray-500 text-white font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2 whitespace-nowrap shadow-md hover:shadow-lg"
-            >
-              {loading ? (
-                <>
-                  <svg
-                    className="animate-spin h-5 w-5"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                  Researching...
-                </>
-              ) : (
-                <>
-                  <span>🔍</span>
-                  Research
-                </>
-              )}
-            </button>
+            {loading ? (
+              <button
+                type="button"
+                onClick={handleStop}
+                className="px-6 py-3.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleSearch()}
+                className="px-6 py-3.5 bg-blue-700 hover:bg-blue-800 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                Research
+              </button>
+            )}
           </div>
 
           {error && (
-            <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-              <span className="text-2xl flex-shrink-0">⚠️</span>
-              <div>
-                <p className="text-sm font-semibold text-red-800">{error}</p>
+            <div className="mt-4 p-3.5 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm font-medium text-red-800">{error}</p>
+            </div>
+          )}
+
+          {!showResults && (
+            <div className="mt-5 flex flex-wrap gap-2">
+              {EXAMPLE_QUERIES.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  onClick={() => void handleSearch(example)}
+                  className="text-left text-sm px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-800 hover:bg-blue-50 transition"
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {!showResults && (
+          <p className="text-center text-sm text-slate-500 animate-fade-in">
+            Results stream in as agents extract claims, sources, and verdicts.
+          </p>
+        )}
+
+        {/* RESULTS */}
+        {showResults && (
+          <div className="space-y-8 animate-fade-in">
+            {loading && (
+              <div className="flex items-center gap-2 text-sm text-blue-800 bg-blue-50 border border-blue-100 rounded-lg px-4 py-2.5 w-fit">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600" />
+                </span>
+                Research in progress — panels update as events arrive
+              </div>
+            )}
+
+            <ResearchSummary
+              claimsCount={data.claims.length}
+              sourcesCount={sources.length}
+              consensusCount={agreements.length}
+              conflictCount={conflicts.length}
+            />
+
+            {/* Primary: verdict + report */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 space-y-6">
+                {loading && !data.hypothesis_validation.verdict ? (
+                  <SkeletonCard lines={5} />
+                ) : data.hypothesis_validation.verdict ? (
+                  <div className="animate-slide-in">
+                    <VerdictCard
+                      verdict={data.hypothesis_validation.verdict}
+                      confidence={data.hypothesis_validation.confidence}
+                      reasoning={data.hypothesis_validation.reasoning}
+                    />
+                  </div>
+                ) : (
+                  <div className="border border-slate-200 rounded-xl p-6 bg-white">
+                    <p className="text-slate-500 text-sm">
+                      Waiting for hypothesis validation…
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    Research Report
+                  </h2>
+                  {loading && answer && (
+                    <span className="text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded">
+                      Streaming
+                    </span>
+                  )}
+                </div>
+
+                <div className="prose prose-sm max-w-none min-h-[12rem]">
+                  {loading && !answer ? (
+                    <div className="space-y-3">
+                      <div className="h-4 bg-slate-200 rounded animate-pulse" />
+                      <div className="h-4 bg-slate-200 rounded animate-pulse w-5/6" />
+                      <div className="h-4 bg-slate-200 rounded animate-pulse w-4/6" />
+                    </div>
+                  ) : answer ? (
+                    <ReactMarkdown>{answer}</ReactMarkdown>
+                  ) : (
+                    <p className="text-slate-500 text-sm">
+                      The written report will appear here as tokens stream in.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* ANALYSIS DASHBOARD */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {loading && !data.hypothesis_validation.verdict ? (
-            <>
-              <SkeletonCard lines={5} />
-              <SkeletonCard lines={4} />
-            </>
-          ) : (
-            <>
-              {data.hypothesis_validation.verdict ? (
-                <VerdictCard
-                  verdict={data.hypothesis_validation.verdict}
-                  confidence={data.hypothesis_validation.confidence}
-                  reasoning={data.hypothesis_validation.reasoning}
-                />
+            {/* Secondary: consensus / conflicts / open questions */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {loading &&
+              agreements.length === 0 &&
+              conflicts.length === 0 &&
+              openQuestions.length === 0 ? (
+                <>
+                  <SkeletonCard lines={4} />
+                  <SkeletonCard lines={4} />
+                  <SkeletonCard lines={4} />
+                </>
               ) : (
-                !loading && (
-                  <div className="border border-gray-200 rounded-lg p-6 bg-white text-center">
-                    <p className="text-gray-500">
-                      Enter a research question to start
-                    </p>
+                <>
+                  <div className="animate-slide-in">
+                    <ConsensusPanel agreements={agreements} />
                   </div>
-                )
-              )}
-
-              {data.conflicts.conflicts && data.conflicts.conflicts.length > 0 ? (
-                <ConflictPanel conflicts={data.conflicts.conflicts} />
-              ) : (
-                <ConflictPanel conflicts={[]} />
-              )}
-            </>
-          )}
-
-          {loading && trace.length === 0 ? (
-            <SkeletonCard lines={3} />
-          ) : (
-            <OpenQuestionsPanel
-              questions={data.conflicts.open_questions}
-            />
-          )}
-        </div>
-
-        {/* MAIN GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* TRACE */}
-          <div className="lg:col-span-3 bg-white rounded-xl p-6 shadow-md">
-            <h2 className="text-xl font-bold mb-4 text-gray-900">
-              Agent Trace 🤖
-            </h2>
-
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {loading && trace.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="animate-spin text-2xl mb-2">⚙️</div>
-                  <p className="text-gray-500 text-sm">Processing...</p>
-                </div>
-              ) : trace.length === 0 ? (
-                <p className="text-gray-500 text-sm">No agent trace yet</p>
-              ) : (
-                trace.map((t, index) => (
-                  <div
-                    key={index}
-                    className="border-l-4 border-blue-500 pl-3 py-1"
-                  >
-                    <div className="font-semibold capitalize text-blue-700 text-sm">
-                      {t.agent}
-                    </div>
-
-                    <div className="text-xs text-gray-600 mt-1 line-clamp-2">
-                      {typeof t.content === "string"
-                        ? t.content
-                        : JSON.stringify(t.content).substring(0, 100)}
-                    </div>
+                  <div className="animate-slide-in">
+                    <ConflictPanel conflicts={conflicts} />
                   </div>
-                ))
+                  <div className="animate-slide-in">
+                    <OpenQuestionsPanel questions={openQuestions} />
+                  </div>
+                </>
               )}
             </div>
-          </div>
 
-          {/* REPORT */}
-          <div className="lg:col-span-6 bg-white rounded-xl p-6 shadow-md">
-            <h2 className="text-xl font-bold mb-4 text-gray-900">
-              Research Report 📊
-            </h2>
+            {/* Claims & gaps */}
+            {data.claims.length > 0 && (
+              <div className="animate-slide-in">
+                <ClaimsPanel claims={data.claims} />
+              </div>
+            )}
 
-            <div className="prose prose-sm max-w-none">
-              {loading && !answer ? (
-                <div className="space-y-3">
-                  <div className="h-4 bg-gray-200 rounded animate-pulse" />
-                  <div className="h-4 bg-gray-200 rounded animate-pulse w-5/6" />
-                  <div className="h-4 bg-gray-200 rounded animate-pulse w-4/6" />
+            {data.research_gaps.length > 0 && (
+              <div className="animate-slide-in">
+                <ResearchGapPanel gaps={data.research_gaps} />
+              </div>
+            )}
+
+            {critic && (
+              <div className="bg-white border border-slate-200 rounded-xl p-6 animate-slide-in">
+                <h2 className="text-xl font-semibold mb-4 text-slate-900">
+                  Critic Evaluation
+                </h2>
+                <div className="text-slate-700 leading-relaxed text-sm whitespace-pre-wrap">
+                  {critic}
                 </div>
-              ) : answer ? (
-                <ReactMarkdown>{answer}</ReactMarkdown>
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-gray-500">
-                    Run a search to generate the research report
-                  </p>
+              </div>
+            )}
+
+            {/* Tertiary: collapsible trace + sources */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <ExpandableSection
+                title="Agent Trace"
+                badge={trace.length > 0 ? String(trace.length) : undefined}
+                defaultOpen={loading && trace.length > 0}
+              >
+                <div className="space-y-3 max-h-80 overflow-y-auto">
+                  {loading && trace.length === 0 ? (
+                    <p className="text-slate-500 text-sm">Processing agents…</p>
+                  ) : trace.length === 0 ? (
+                    <p className="text-slate-500 text-sm">No agent trace yet</p>
+                  ) : (
+                    trace.map((t, index) => (
+                      <div
+                        key={`${t.agent}-${index}`}
+                        className="border-l-2 border-blue-500 pl-3 py-1"
+                      >
+                        <div className="font-semibold capitalize text-blue-800 text-sm">
+                          {t.agent}
+                        </div>
+                        <div className="text-xs text-slate-600 mt-1 line-clamp-2">
+                          {typeof t.content === "string"
+                            ? t.content
+                            : JSON.stringify(t.content).substring(0, 100)}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
+              </ExpandableSection>
 
-          {/* SOURCES */}
-          <div className="lg:col-span-3 bg-white rounded-xl p-6 shadow-md">
-            <h2 className="text-xl font-bold mb-4 text-gray-900">
-              Sources 📚
-            </h2>
-
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              {loading && sources.length === 0 ? (
-                <p className="text-gray-500 text-sm">Loading sources...</p>
-              ) : sources.length === 0 ? (
-                <p className="text-gray-500 text-sm">No sources found</p>
-              ) : (
-                sources.map((source, index) => (
-                  <a
-                    key={index}
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="border border-blue-200 rounded-lg p-3 hover:bg-blue-50 transition block group"
-                  >
-                    <p className="font-semibold text-blue-600 group-hover:text-blue-700 text-sm line-clamp-2">
-                      {source.title}
-                    </p>
-
-                    <p className="text-xs text-gray-600 mt-1 line-clamp-2">
-                      {source.content}
-                    </p>
-                  </a>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* CLAIMS PANEL */}
-        {data.claims.length > 0 && (
-          <div className="mt-8">
-            <ClaimsPanel claims={data.claims} />
-          </div>
-        )}
-
-        {/* RESEARCH GAPS */}
-        {data.research_gaps.length > 0 && (
-          <div className="mt-8">
-            <ResearchGapPanel gaps={data.research_gaps} />
-          </div>
-        )}
-
-        {/* CRITIC */}
-        {critic && (
-          <div className="mt-8 bg-white rounded-xl p-6 shadow-md">
-            <h2 className="text-xl font-bold mb-4 text-gray-900">
-              Critic Evaluation 📝
-            </h2>
-
-            <div className="text-gray-700 leading-relaxed text-sm whitespace-pre-wrap">
-              {critic}
+              <ExpandableSection
+                title="Sources"
+                badge={sources.length > 0 ? String(sources.length) : undefined}
+                defaultOpen={sources.length > 0}
+              >
+                <div className="space-y-3 max-h-80 overflow-y-auto">
+                  {loading && sources.length === 0 ? (
+                    <p className="text-slate-500 text-sm">Loading sources…</p>
+                  ) : sources.length === 0 ? (
+                    <p className="text-slate-500 text-sm">No sources found</p>
+                  ) : (
+                    sources.map((source, index) => (
+                      <a
+                        key={`${source.url}-${index}`}
+                        href={source.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="border border-slate-200 rounded-lg p-3 hover:bg-slate-50 hover:border-blue-200 transition block group"
+                      >
+                        <p className="font-semibold text-blue-700 group-hover:text-blue-800 text-sm line-clamp-2">
+                          {source.title}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                          {source.content}
+                        </p>
+                      </a>
+                    ))
+                  )}
+                </div>
+              </ExpandableSection>
             </div>
           </div>
         )}
