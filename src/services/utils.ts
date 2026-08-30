@@ -25,6 +25,19 @@ export function getConfidenceColor(
   return "red";
 }
 
+export function getSourceTypeBadgeClass(
+  sourceType: string
+): "arxiv" | "web" | "other" {
+  if (sourceType === "arxiv") return "arxiv";
+  if (sourceType === "web") return "web";
+  return "other";
+}
+
+export function formatTraceContent(content: string | string[]): string {
+  if (typeof content === "string") return content;
+  return content.join(" · ");
+}
+
 export function highlightKeywords(
   text: string,
   keywords: string[]
