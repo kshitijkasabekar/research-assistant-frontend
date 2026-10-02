@@ -1,6 +1,6 @@
 # Autonomous Research Engine Frontend
 
-This project is the frontend for an autonomous research assistant built with Next.js. It lets a user ask a scientific or technical research question, sends that query to a local research backend, and renders a structured research report in real time.
+This project is the frontend for an autonomous research assistant built with Next.js. It lets a user ask a scientific or technical research question, sends that query to a research backend via HTTP/SSE, and renders a structured research report in real time.
 
 ## What this app does
 
@@ -14,7 +14,9 @@ The interface is designed to help users explore a research topic through a multi
 - Consensus view for overlapping claims across papers
 - Open questions panel for unresolved gaps
 - An agent trace panel that shows the internal reasoning flow
-- A sources panel with linked research material
+- A sources panel with linked research material (arxiv / web badges)
+- Related prior research from memory hits
+- Research history from past queries
 
 ## Tech stack
 
@@ -26,33 +28,64 @@ The interface is designed to help users explore a research topic through a multi
 
 ## Project structure
 
-- src/app/page.tsx: main page and streaming research UI
-- src/components/: reusable UI panels and cards
-- src/services/utils.ts: helper functions for formatting and display
-- src/types/research.ts: shared TypeScript interfaces for research data
+- `src/app/page.tsx` — main page and research UI
+- `src/hooks/useResearchStream.ts` — streaming state and lifecycle
+- `src/services/api.ts` — API URL config and history fetch
+- `src/services/researchStream.ts` — SSE parsing and event handling
+- `src/components/` — reusable UI panels and cards
+- `src/services/utils.ts` — helper functions for formatting and display
+- `src/types/research.ts` — shared TypeScript types and `ResearchEvent` union
 
-## Prerequisites
+## Backend requirements
 
-Before running this app, make sure you have:
+The frontend expects a separate FastAPI backend (no UI served from it). CORS must be enabled on the backend.
 
-- Node.js 18+ (recommended 20+)
-- A research backend running locally on port 8000
+### Backend environment variables
 
-The frontend calls the backend endpoint:
+The backend repo needs these env vars (not used directly by this frontend):
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `OPENAI_API_KEY` | Yes | OpenAI API key for agent LLM calls |
+| `TAVILY_API_KEY` | No | Tavily API key for web search (optional) |
+
+### Frontend environment variables
+
+Copy `.env.example` to `.env.local` and adjust as needed:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Base URL for the research backend |
+
+## API endpoints
+
+All requests go to `{NEXT_PUBLIC_API_URL}`:
 
 ```text
-GET http://localhost:8000/research?query=your-question
+GET /research?query={encodedQuery}   — SSE stream (text/event-stream)
+GET /history?limit=20                — JSON: { items: [{ query, answer }] }
+GET /                                 — API info JSON (not used as a UI route)
 ```
 
-It expects streaming event responses such as:
+### SSE event types
 
-- trace
-- claims
-- source
-- token
-- critic
-- hypothesis_validation
-- conflicts
+Each event is one line: `data: {json}\n\n`
+
+| Event | Purpose |
+|-------|---------|
+| `trace` | Agent step (decomposer may send `content` as string array) |
+| `memory` | Related prior research hits |
+| `source` | Research source with `source_type` (`arxiv`, `web`, etc.) |
+| `claims` | Extracted claims |
+| `conflicts` | Agreement / conflict / open question analysis |
+| `research_gaps` | Identified research gaps |
+| `hypothesis_validation` | Verdict and confidence |
+| `token` | Full synthesized answer (replaces previous, not incremental) |
+| `critic` | Critic evaluation (overwritten on retries) |
+| `confidence` | Pipeline confidence with optional `retry_count` |
+| `done` | Stream complete — sets loading to false |
+
+On low confidence the pipeline retries from decomposer (up to 2 passes). The UI keeps trace visible, deduplicates sources, and updates answer/critic/confidence on each pass.
 
 ## Getting started
 
@@ -62,15 +95,31 @@ It expects streaming event responses such as:
 npm install
 ```
 
-2. Start the backend service that the frontend depends on.
+2. Copy environment config:
 
-3. Start the frontend development server:
+```bash
+cp .env.example .env.local
+```
+
+3. Start the backend service (separate repo) with `OPENAI_API_KEY` set.
+
+4. Start the frontend development server:
 
 ```bash
 npm run dev
 ```
 
-4. Open http://localhost:3000 in your browser.
+5. Open http://localhost:3000 in your browser.
+
+## Docker
+
+The backend URL is read from `NEXT_PUBLIC_API_URL` in `.env` and baked into the image at build time, so rebuild after changing it.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000.
 
 ## Available scripts
 
@@ -83,6 +132,7 @@ npm run lint
 
 ## Development notes
 
-- This app is currently wired for local development and expects a backend running on localhost:8000.
-- The UI is fully client-side and uses a streaming fetch flow to progressively render research results.
-- The design emphasizes clarity for research synthesis, not just simple chatbot-style answers.
+- API URL is read from `NEXT_PUBLIC_API_URL` at build/runtime; defaults to `http://localhost:8000`.
+- The UI uses `fetch` + `ReadableStream` for SSE (buffers on `\n\n`, parses `data:` lines).
+- Sources are deduplicated by URL or title across retry passes.
+- Loading stays true from request start until a `done` event, error, or abort.
