@@ -10,7 +10,12 @@ import {
   EMPTY_HYPOTHESIS,
   EMPTY_RESEARCH_STATE,
 } from "../types/research";
-import { getApiUrl } from "./api";
+import {
+  getAuthHeaders,
+  notifyUnauthorized,
+  UnauthorizedError,
+} from "./auth";
+import { getApiUrl } from "./config";
 
 function normalizeResearchEvent(
   raw: Record<string, unknown>
@@ -178,8 +183,21 @@ export async function streamResearch({
   try {
     const res = await fetch(
       `${getApiUrl()}/research?query=${encodeURIComponent(query)}`,
-      { signal }
+      {
+        signal,
+        headers: {
+          ...getAuthHeaders(),
+          Accept: "text/event-stream",
+        },
+      }
     );
+
+    if (res.status === 401) {
+      notifyUnauthorized();
+      onError(new UnauthorizedError().message);
+      finish();
+      return;
+    }
 
     if (!res.ok) {
       onError(`Server error: ${res.status}`);

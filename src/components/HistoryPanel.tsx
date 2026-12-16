@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchHistory } from "../services/api";
+import { UnauthorizedError } from "../services/auth";
 import type { HistoryItem } from "../types/research";
 import ExpandableSection from "./ExpandableSection";
 
@@ -24,7 +25,7 @@ export default function HistoryPanel({ onSelectQuery }: Props) {
           setItems(history);
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !(err instanceof UnauthorizedError)) {
           setError(
             err instanceof Error ? err.message : "Failed to load history"
           );

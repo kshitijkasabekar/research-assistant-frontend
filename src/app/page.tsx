@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
+import AuthGuard from "../components/AuthGuard";
 import VerdictCard from "../components/VerdictCard";
 import ConsensusPanel from "../components/Consensus";
 import ConflictPanel from "../components/ConflictPanel";
@@ -13,6 +14,7 @@ import ExpandableSection from "../components/ExpandableSection";
 import MemoryPanel from "../components/MemoryPanel";
 import HistoryPanel from "../components/HistoryPanel";
 import { SkeletonCard } from "../components/Skeleton";
+import { useAuth } from "../context/AuthContext";
 import { useResearchStream } from "../hooks/useResearchStream";
 import {
   formatTraceContent,
@@ -33,6 +35,7 @@ const SOURCE_BADGE_STYLES = {
 
 export default function Home() {
   const [query, setQuery] = useState("");
+  const { username, logout } = useAuth();
   const { loading, error, hasStarted, state, setError, start, stop } =
     useResearchStream();
 
@@ -59,6 +62,7 @@ export default function Home() {
   const maxRetries = 2;
 
   return (
+    <AuthGuard>
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <div
         className={`mx-auto px-6 transition-all duration-300 ${
@@ -68,9 +72,25 @@ export default function Home() {
         }`}
       >
         <header className={`animate-fade-in ${showResults ? "mb-8" : "mb-10"}`}>
-          <p className="text-sm font-medium tracking-wide text-blue-700 mb-2">
-            Research synthesis
-          </p>
+          <div className="flex items-start justify-between gap-4 mb-2">
+            <p className="text-sm font-medium tracking-wide text-blue-700">
+              Research synthesis
+            </p>
+            <div className="flex items-center gap-3 shrink-0">
+              {username && (
+                <span className="text-sm text-slate-600 truncate max-w-[10rem] sm:max-w-xs">
+                  {username}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={logout}
+                className="text-sm font-medium text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 rounded-lg px-3 py-1.5 bg-white transition"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
           <h1
             className={`font-semibold tracking-tight text-slate-900 ${
               showResults ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl"
@@ -381,5 +401,6 @@ export default function Home() {
         )}
       </div>
     </main>
+    </AuthGuard>
   );
 }

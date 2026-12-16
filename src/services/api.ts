@@ -1,16 +1,26 @@
 import type { HistoryItem } from "../types/research";
+import {
+  getAuthHeaders,
+  notifyUnauthorized,
+  UnauthorizedError,
+} from "./auth";
+import { getApiUrl } from "./config";
 
-const DEFAULT_API_URL = "http://localhost:8000";
-
-export function getApiUrl(): string {
-  const url = process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
-  return url.replace(/\/$/, "");
-}
+export { getApiUrl };
 
 export async function fetchHistory(
   limit = 20
 ): Promise<HistoryItem[]> {
-  const res = await fetch(`${getApiUrl()}/history?limit=${limit}`);
+  const res = await fetch(`${getApiUrl()}/history?limit=${limit}`, {
+    headers: {
+      ...getAuthHeaders(),
+    },
+  });
+
+  if (res.status === 401) {
+    notifyUnauthorized();
+    throw new UnauthorizedError();
+  }
 
   if (!res.ok) {
     throw new Error(`Failed to load history: ${res.status}`);
